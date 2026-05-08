@@ -1,0 +1,49 @@
+from flask import Flask, render_template
+import sqlite3
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objs as go
+import json
+
+app = Flask(__name__)
+
+DB_NAME = "inspection.db"
+
+def get_data():
+    conn = sqlite3.connect(DB_NAME)
+    inspections = pd.read_sql_query("SELECT * FROM inspections", conn)
+    defects = pd.read_sql_query("SELECT * FROM defect_summary", conn)
+    conn.close()
+    return inspections, defects
+
+@app.route("/")
+def dashboard():
+    inspections, defects = get_data()
+
+    # Line chart: defect trends
+    defect_trends = defects.groupby("product_name")[["critical","major","minor"]].sum().reset_index()
+    fig_line = go.Figure()
+    for col, color in zip(["critical","major","minor"], ["red","orange","green"]):
+        fig_line.add_trace(go.Scatter(x=defect_trends["product_name"], y=defect_trends[col],
+                                      mode="lines+markers", name=col.capitalize(), line=dict(color=color)))
+    line_json = json.dumps(fig_line, cls=plotly.utils.PlotlyJSONEncoder)
+
+    # Bar chart: acceptance vs rejection
+    decision_counts = defects["decision"].value_counts()
+    fig_bar = px.bar(decision_counts, x=decision_counts.index, y=decision_counts.values,
+                     labels={"x":"Decision","y":"Count"}, title="Batch Acceptance vs Rejection")
+    bar_json = json.dumps(fig_bar, cls=plotly.utils.PlotlyJSONEncoder)
+
+    # Pie chart: defect proportions
+    defect_totals = defects[["critical","major","minor"]].sum()
+    fig_pie = px.pie(values=defect_totals.values, names=defect_totals.index,
+                     title="Defect Proportions")
+    pie_json = json.dumps(fig_pie, cls=plotly.utils.PlotlyJSONEncoder)
+
+    return render_template("dashboard.html",
+                           line_json=line_json,
+                           bar_json=bar_json,
+                           pie_json=pie_json)
+
+if __name__ == "__main__":
+    app.run(debug=True)

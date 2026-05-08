@@ -1,0 +1,5 @@
+Item,Measured,Expected,Tolerance,Status,Defect Category
+dimension_mm,100.7,100,0.5,FAIL,minor
+weight_g,190,200,5,FAIL,major
+appearance,Scratched,No scratches,0,FAIL,minor
+functionality,Fails,Works,0,FAIL,critical
